@@ -1,8 +1,10 @@
 #include "../include/collision.h"
 
-bool Collision::isColliding(RectEntity& rect1, RectEntity& rect2)
+bool Collision::isColliding(Entity& rect1, Entity& rect2)
 {
-	if (rect1.touchEnabled && rect2.touchEnabled) {
+	bool rect1TouchEnabled = rect1.getComponent<bool>(CommonComponents::TouchEnabled);
+	bool rect2TouchEnabled = rect2.getComponent<bool>(CommonComponents::TouchEnabled);
+	if (rect1TouchEnabled && rect2TouchEnabled) {
 		SDL_FRect r1 = rect1.createRect();
     	SDL_FRect r2 = rect2.createRect();
     	return SDL_HasRectIntersectionFloat(&r1, &r2);
@@ -10,21 +12,29 @@ bool Collision::isColliding(RectEntity& rect1, RectEntity& rect2)
 	return false;
 }
 
-bool Collision::rectifyCollision(RectEntity& rect1, RectEntity& rect2) {
+bool Collision::rectifyCollision(Entity& rect1, Entity& rect2) {
+	/*Vector2D rect1Pos = rect1.getComponent<Vector2D>(CommonComponents::Position);
+	Vector2D rect2Pos = rect2.getComponent<Vector2D>(CommonComponents::Position);
+	Vector2D rect1Pos = rect1.getComponent<Vector2D>(CommonComponents::Position);
+	Vector2D rect2Pos = rect2.getComponent<Vector2D>(CommonComponents::Position);*/
+
 	SDL_FRect r1 = rect1.createRect();
     SDL_FRect r2 = rect2.createRect();
 	SDL_FRect newRect;
 	bool result = SDL_GetRectIntersectionFloat(&r1, &r2, &newRect);
 
-	if (rect1.staticEnabled && rect2.staticEnabled) {
+	bool rect1StaticEnabled = rect1.getComponent<bool>(CommonComponents::StaticEnabled);
+	bool rect2StaticEnabled = rect2.getComponent<bool>(CommonComponents::StaticEnabled);
+
+	if (rect1StaticEnabled && rect2StaticEnabled) {
         return true;
     }
 
-	RectEntity* nonStaticRect = nullptr;
+	Entity* nonStaticRect = nullptr;
 
-	bool dynamicCollision = !rect1.staticEnabled && !rect2.staticEnabled;
+	bool dynamicCollision = !rect1StaticEnabled && !rect2StaticEnabled;
 	if (!dynamicCollision) {
-		if (rect1.staticEnabled) {
+		if (rect1StaticEnabled) {
 			nonStaticRect = &rect2;
 		} else {
 			nonStaticRect = &rect1;
@@ -65,13 +75,30 @@ bool Collision::rectifyCollision(RectEntity& rect1, RectEntity& rect2) {
 				posDiff = -newRect.w;
 			}
 			if (dynamicCollision) {
-				rect1.position.x += posDiff * -0.5f;
-				rect2.position.x -= posDiff * 0.5f;
-				rect1.velocity.direction.x = 0.0f;
-            	rect2.velocity.direction.x = 0.0f;
+				Vector2D rect1Pos = rect1.getComponent<Vector2D>(CommonComponents::Position);
+				Vector2D rect1NewPos { rect1Pos.x + (posDiff * -0.5f), rect1Pos.y };
+				rect1.setComponent(CommonComponents::Position, rect1NewPos);
+
+				Vector2D rect2Pos = rect2.getComponent<Vector2D>(CommonComponents::Position);
+				Vector2D rect2NewPos { rect2Pos.x - (posDiff * 0.5f), rect2Pos.y };
+				rect2.setComponent(CommonComponents::Position, rect2NewPos);
+
+				Velocity rect1Velocity = rect1.getComponent<Velocity>(CommonComponents::Velocity);
+				Velocity newRect1Velocity { 0.0f, rect1Velocity.direction.y, 0.0f };
+				rect1.setComponent(CommonComponents::Velocity, newRect1Velocity);
+
+				Velocity rect2Velocity = rect2.getComponent<Velocity>(CommonComponents::Velocity);
+				Velocity newRect2Velocity { 0.0f, rect2Velocity.direction.y, 0.0f };
+				rect2.setComponent(CommonComponents::Velocity, newRect2Velocity);
+
 			} else {
-				nonStaticRect->position.x += posDiff;
-				nonStaticRect->velocity.direction.x = 0.0f;
+				Vector2D nonStaticRectPos = nonStaticRect->getComponent<Vector2D>(CommonComponents::Position);
+				Vector2D nonStaticRectNewPos {nonStaticRectPos.x + posDiff, nonStaticRectPos.y};
+				nonStaticRect->setComponent(CommonComponents::Position, nonStaticRectNewPos);
+
+				Velocity nonStaticRectVelocity = nonStaticRect->getComponent<Velocity>(CommonComponents::Velocity);
+				Velocity newNonStaticRectVelocity{ 0.0f, nonStaticRectVelocity.direction.y, 0.0f };
+				nonStaticRect->setComponent(CommonComponents::Velocity, newNonStaticRectVelocity);
 			}
 		} else { // If the intersection rectangle seems to be colliding on the top or bottom.
 			if (staticCenterY < nonStaticCenterY) {
@@ -81,13 +108,30 @@ bool Collision::rectifyCollision(RectEntity& rect1, RectEntity& rect2) {
 				posDiff = -newRect.h;
 			}
 			if (dynamicCollision) {
-				rect1.position.y += posDiff * -0.5f;
-				rect2.position.y -= posDiff * 0.5f;
-				rect1.velocity.direction.y = 0.0f;
-            	rect2.velocity.direction.y = 0.0f;
+				Vector2D rect1Pos = rect1.getComponent<Vector2D>(CommonComponents::Position);
+				Vector2D rect1NewPos{ rect1Pos.x, rect1Pos.y + (posDiff * -0.5f) };
+				rect1.setComponent(CommonComponents::Position, rect1NewPos);
+
+				Vector2D rect2Pos = rect2.getComponent<Vector2D>(CommonComponents::Position);
+				Vector2D rect2NewPos{ rect2Pos.x, rect2Pos.y - (posDiff * 0.5f) };
+				rect2.setComponent(CommonComponents::Position, rect2NewPos);
+
+				Velocity rect1Velocity = rect1.getComponent<Velocity>(CommonComponents::Velocity);
+				Velocity newRect1Velocity{ rect1Velocity.direction.y, 0.0f, 0.0f };
+				rect1.setComponent(CommonComponents::Velocity, newRect1Velocity);
+
+				Velocity rect2Velocity = rect2.getComponent<Velocity>(CommonComponents::Velocity);
+				Velocity newRect2Velocity{ rect2Velocity.direction.y, 0.0f, 0.0f };
+				rect2.setComponent(CommonComponents::Velocity, newRect2Velocity);
+
 			} else {
-				nonStaticRect->position.y += posDiff;
-				nonStaticRect->velocity.direction.y = 0.0f;
+				Vector2D nonStaticRectPos = nonStaticRect->getComponent<Vector2D>(CommonComponents::Position);
+				Vector2D nonStaticRectNewPos{ nonStaticRectPos.x, nonStaticRectPos.y + posDiff };
+				nonStaticRect->setComponent(CommonComponents::Position, nonStaticRectNewPos);
+
+				Velocity nonStaticRectVelocity = nonStaticRect->getComponent<Velocity>(CommonComponents::Velocity);
+				Velocity newNonStaticRectVelocity{ nonStaticRectVelocity.direction.x, 0.0f, 0.0f };
+				nonStaticRect->setComponent(CommonComponents::Velocity, newNonStaticRectVelocity);
 			}
 		}
 	}

@@ -2,8 +2,11 @@
 * This program will handle entity creation, deletion, and their properties.
 * @author Jacob King (jdking7)
 */
+#pragma once
+#include <SDL3/SDL.h>
 #include <SDL3_image/SDL_image.h>
-#include "rectentity.h"
+#include "camera.h"
+#include "entity.h"
 #include "collision.h"
 #include <vector>
 #include <memory>
@@ -11,27 +14,37 @@
 class EntityManager {
 public:
 	/* Create the entity with initial x and y position and */
-	RectEntity& createEntity(float xPos, float yPos, float xSize, float ySize);
+	Entity& createEntity(float xPos, float yPos, float xSize, float ySize, bool serverOwned);
 
-	void destroyEntity(RectEntity& entity);
+	void destroyEntity(Entity& entity, bool isServer); // Setup an entity to be eventually destroyed, just so the server can be notified to destroy the entity
 
-	void clearEntities();
+	void destroyEntities(bool isServer); // Destroy all entities
 
-	/* Set the texture of the entity */
-	void setTexture(RectEntity entity, SDL_Renderer* renderer, const char* file);
+	void freeEntity(Entity& entity); // Actually remove entity from memory if they should be destroyed
 
-	/* Set the velocity of the entity (for moveable objects) */
-	void updateVelocity(RectEntity entity, float xVel, float yVel);
+	void freeEntities();
+
+	int getEntityIndexFromID(int64_t id); // Get an entity index from it's ID
+
+	std::vector<EntityPacket> createEntityPackets(std::optional<bool> ownerFilter = std::nullopt); // Create packets to send over the network representing game objects
+
+	void applyPackets(std::vector<EntityPacket> packets, bool serverOwned); // Apply the packets retrieved to change the game state
+
+	void clearEntities(); // Free all entities from memory
 
 	/* Return the list of entity */
-	std::vector<std::unique_ptr<RectEntity>>& getEntityList();
+	std::vector<std::unique_ptr<Entity>>& getEntityList();
+
+	bool isColliding(Entity& entity);
 
 	/* Resolve collisions */
 	void resolveCollisions();
 
 	/* Render all entities*/
-	void renderAll(SDL_Renderer *renderer);
+	void renderAll(SDL_Renderer *renderer, Camera *camera);
 
 private:
-	std::vector<std::unique_ptr<RectEntity>> entityList;
+	std::vector<std::unique_ptr<Entity>> entityList;
+
+	std::mutex m;
 };
